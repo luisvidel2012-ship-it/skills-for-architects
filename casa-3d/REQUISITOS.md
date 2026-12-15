@@ -1,0 +1,40 @@
+# Requisitos y verificación — Vivienda L1/L2/L4
+
+| Parámetro | Valor | Fuente |
+|---|---|---|
+| Ejes X 1-2-3-4-5 | 0 / 326 / 496 / 786 / 1086 cm | L1 (326, 170) y L2 (496, 290, 300) |
+| Ejes Y A-B-C-D-E-F-G | 0 / 306 / 426 / 640 / 725 / 809 / 959 cm | L1 / L2 |
+| Espesor de muro | 11.2 cm | L2: OSB 11,1 + 90CA085 + OSB 11,1 |
+| Altura de muros | 240 cm | **SUPUESTO** (falta L3) |
+| Radier / fundación corrida | 10 cm / 50 x 40 cm | L1 |
+| Alero / pendiente | 55 cm / 33 % | L4 |
+| Cumbrera principal | y = 363 cm, altura 139 cm sobre solera de cercha | L4 |
+| Pendiente del ala sur (derivada) | 50 % para que valles y cumbrera coincidan con L4 | **Derivada** (L4 rotula 33 %) |
+| Ventanas (ancho x alto) | V1 120x130, V2 100x130, V3 50x60, V4 200x183; antepecho 90 (V3 150, V4 40) | L2; antepechos SUPUESTO |
+| Puertas (alto x ancho) | P1 200x85, P2 200x70 | L2 |
+
+## Verificación
+
+| Prueba | Resultado | Detalle |
+|---|---|---|
+| Huella exterior (ejes 1-5 x A-G) | OK | 1097.2 x 970.2 cm (cota L2: 1086 x 959 + espesor) |
+| Ventanas V1=4, V2=1, V3=2, V4=1 | OK | {'V1': 4, 'V4': 1, 'V3': 2, 'V2': 1} |
+| Puertas P1=1, P2=6 | OK | {'P2': 6, 'P1': 1} |
+| Pendientes norte y sur ~33 % (cumbrera ~139 cm) | OK | norte 33.3 %, sur 33.6 %, altura 139.2 cm |
+| Valle de ala coincide con plano principal (vértice y base) | OK | verificado en y=600 |
+| Superficie de radier | OK | 84.2 m2 (huella con muros, sin aleros) |
+
+## Capas
+
+| Capa | Piezas | Volumen m3 |
+|---|---|---|
+| terreno | 1 | 210.0 |
+| cimientos | 23 | 19.79 |
+| muros_ext | 38 | 9.63 |
+| ventanas_marcos | 32 | 0.16 |
+| ventanas_vidrio | 8 | 0.08 |
+| puertas | 28 | 0.48 |
+| tabiques | 19 | 6.31 |
+| frontones | 4 | 1.73 |
+| estructura_techo | 313 | 2.49 |
+| cubierta | 7 | 1.64 |
