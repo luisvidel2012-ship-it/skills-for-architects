@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 // nombre de capa: [etiqueta, color, opacidad, contorno, estructura metálica]
 const LAYERS = {
   terreno:['Terreno',0x6b5441], cimientos:['Fundación y radier',0x9b9a95,1,1], muros_ext:['Muros exteriores (OSB)',0xf3f3ef,1,1],
+  revestimiento:['Revestimiento exterior (tablas)',0xf8f8f4],
   tabiques:['Tabiques interiores (OSB)',0xe9e7e0,1,1], muros_estructura:['Estructura de muros (Metalcon)',0xaab0b6,1,0,1],
   frontones:['Frontones',0xf3f3ef,1,1], ventanas_marcos:['Marcos de ventana (madera)',0xb9631a], ventanas_vidrio:['Vidrios',0x7f97a8,.45],
   puertas:['Puertas',0xa85a1a], estructura_techo:['Estructura de techo (Metalcon)',0xb7bdc3,1,0,1], cubierta:['Cubierta',0x26272a,1,1],
@@ -26,7 +27,7 @@ new GLTFLoader().load('data:model/gltf-binary;base64,'+GLB, g => {
     o.material = new THREE.MeshStandardMaterial({color:L[1], roughness:L[4]?.5:.85, metalness:L[4]?.55:0, transparent:!!L[2]&&L[2]<1, opacity:L[2]||1, side:THREE.FrontSide, shadowSide:THREE.BackSide,
       clippingPlanes: n==='terreno'?[]:[clip]});
     o.castShadow = !['terreno','muros_estructura','ventanas_vidrio'].includes(n); o.receiveShadow = true; groups[n]=o;
-    if (L[3]) { const e = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 28), new THREE.LineBasicMaterial({color:0x2a2f33, transparent:true, opacity:.45, clippingPlanes:[clip]})); o.add(e); edges[n]=e; } });
+    if (L[3]) { const e = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 28), new THREE.LineBasicMaterial({color:0x2a2f33, transparent:true, opacity:.3, clippingPlanes:[clip]})); o.add(e); edges[n]=e; } });
   scene.add(g.scene);
   const ui = document.getElementById('ui');
   Object.entries(LAYERS).forEach(([k,L]) => { const l=document.createElement('label'); l.innerHTML=`<input type=checkbox checked> ${L[0]}`;

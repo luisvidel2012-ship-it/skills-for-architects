@@ -90,8 +90,19 @@ for wid, a, b, ext, ops in WALLS:
     def bx(s0, s1, d0, d1, z0, z1):         # caja: a lo largo s0..s1, profundidad d0..d1 (relativa al eje), z0..z1
         if horiz: return box(s0, s1, fixed + d0, fixed + d1, z0, z1)
         return box(fixed + d0, fixed + d1, s0, s1, z0, z1)
-    def boards(s0, s1, z0, z1):             # dos placas OSB 11,1 mm
+    cx, cy = 540.0, 480.0                    # centro de la casa: define la cara exterior
+    sgn = (1 if fixed > cy else -1) if horiz else (1 if fixed > cx else -1)
+    def siding(s0, s1, z0, z1):             # tablas traslapadas de 15 cm, 1 cm de relieve
+        z = z0
+        while z < z1 - 0.1:
+            zt = min(z + 15.0, z1)
+            if zt - z > 1.0:
+                d0, d1 = (T / 2, T / 2 + 1.0) if sgn > 0 else (-T / 2 - 1.0, -T / 2)
+                add('revestimiento', bx(s0, s1, d0, d1, z + 0.4, zt - 0.2))
+            z = zt
+    def boards(s0, s1, z0, z1):             # dos placas OSB 11,1 mm (+ revestimiento exterior)
         add(layer, bx(s0, s1, -T / 2, -T / 2 + OSB, z0, z1)); add(layer, bx(s0, s1, T / 2 - OSB, T / 2, z0, z1))
+        if ext: siding(s0, s1, z0, z1)
     def frame(s0, s1, z0, z1, d=T + 1):     # marcos de vanos (sobresalen 0,5 por lado)
         return bx(s0, s1, -d / 2, d / 2, z0, z1)
     def core(s0, s1, z0, z1, d=9.0, lay='muros_estructura'):
@@ -227,22 +238,25 @@ cov = [
  [P(PORCH_XC, WING_YEND, H_PORCH), P(PORCH_X1, WING_YEND, 0), P(PORCH_X1, PORCH_YEND, 0), P(PORCH_XC, PORCH_YEND, H_PORCH)],
 ]
 for poly in cov: add('cubierta', slab(poly, COVER_Z0, COVER_Z1))
-ZT = Z0 + COVER_Z1 + 0.75
-def rib(p0, p1): add('cubierta', beam(p0, p1, 2.5, 1.5))
+ZT = Z0 + COVER_Z1 + 0.5
+def course(p0, p1): add('cubierta', beam(p0, p1, 1.3, 1.0))             # hilera de tejas asfálticas
 def hS(y): return H_MAIN * (Y_S - y) / (Y_S - RIDGE_Y)
 def hN(y): return H_MAIN * (y - Y_N) / (RIDGE_Y - Y_N)
-hWL = lambda x: S_WING * (x - WING_X0); hWR = lambda x: S_WING * (WING_X1 - x)
-for x in np.arange(X_W + 15, X_E, 30):                       # nervios del faldón norte y sur (a lo largo de la pendiente)
-    rib((x, Y_N, ZT + hN(Y_N)), (x, RIDGE_Y, ZT + H_MAIN))
-    if x <= WING_X0 or x >= WING_X1: yb = Y_S
-    else: yb = RIDGE_Y + abs(x - WING_XC) * (Y_S - RIDGE_Y) / 280
-    rib((x, RIDGE_Y, ZT + H_MAIN), (x, yb, ZT + hS(yb)))
-for y in np.arange(RIDGE_Y + 15, WING_YEND, 30):               # nervios del ala
-    w = wv(y) if y < Y_S else 280.0
-    rib((WING_XC - w, y, ZT + hWL(WING_XC - w)), (WING_XC, y, ZT + H_MAIN))
-    rib((WING_XC, y, ZT + H_MAIN), (WING_XC + w, y, ZT + hWR(WING_XC + w)))
-for y in np.arange(WING_YEND + 15, PORCH_YEND, 30):            # nervios del portal
-    rib((PORCH_X0, y, ZT), (PORCH_XC, y, ZT + H_PORCH)); rib((PORCH_XC, y, ZT + H_PORCH), (PORCH_X1, y, ZT))
+for y in np.arange(Y_N + 8, RIDGE_Y - 2, 17.0): course((X_W, y, ZT + hN(y)), (X_E, y, ZT + hN(y)))
+for y in np.arange(RIDGE_Y + 8, Y_S - 2, 17.0):
+    z = ZT + hS(y)
+    if y < Y_S: w = wv(y); segs = [(X_W, WING_XC - w), (WING_XC + w, X_E)]
+    for a_, b_ in segs: course((a_, y, z), (b_, y, z))
+for x in np.arange(WING_X0 + 8, WING_XC - 2, 15.0):                  # ala: hileras paralelas a la cumbrera
+    yv = RIDGE_Y + (WING_XC - x) * (Y_S - RIDGE_Y) / 280
+    h = S_WING * (x - WING_X0)
+    course((x, yv, ZT + h), (x, WING_YEND, ZT + h)); xr = 2 * WING_XC - x
+    course((xr, yv, ZT + h), (xr, WING_YEND, ZT + h))
+for x in np.arange(PORCH_X0 + 8, PORCH_XC - 2, 15.0):                # portal
+    h = SLOPE * (x - PORCH_X0); xr = PORCH_X0 + PORCH_X1 - x
+    course((x, WING_YEND, ZT + h), (x, PORCH_YEND, ZT + h))
+    h2 = SLOPE * (PORCH_X1 - xr) if False else H_PORCH * (PORCH_X1 - xr) / (PORCH_X1 - PORCH_XC)
+    course((xr, WING_YEND, ZT + h2), (xr, PORCH_YEND, ZT + h2))
 ZC = Z0 + COVER_Z1 + 2.2                                       # cumbreras, limahoyas y tapacanes
 def cap(p0, p1, w=30, h=3): add('cubierta', beam(p0, p1, w, h))
 cap((X_W, RIDGE_Y, ZC + H_MAIN), (X_E, RIDGE_Y, ZC + H_MAIN))
@@ -265,14 +279,25 @@ add('madera', beam((PORCH_XC, PORCH_YEND + 1, Z0 + H_PORCH + 3), (PORCH_X1, PORC
 def to_three(m):
     v = np.asarray(m.vertices)[:, [0, 2, 1]] / 100.0       # (x, z, y) en metros
     return trimesh.Trimesh(v, np.asarray(m.faces)[:, ::-1], process=False)
+STYLE = {  # capa: (RGBA, metálico, rugosidad)  — paleta tomada de la foto de referencia
+ 'terreno': ((107, 84, 65, 255), 0, .95), 'cimientos': ((155, 154, 149, 255), 0, .9), 'muros_ext': ((243, 243, 239, 255), 0, .85),
+ 'revestimiento': ((246, 246, 242, 255), 0, .8), 'tabiques': ((233, 231, 224, 255), 0, .85), 'muros_estructura': ((170, 176, 182, 255), .55, .5),
+ 'frontones': ((243, 243, 239, 255), 0, .85), 'ventanas_marcos': ((185, 99, 26, 255), 0, .6), 'ventanas_vidrio': ((127, 151, 168, 115), 0, .1),
+ 'puertas': ((168, 90, 26, 255), 0, .6), 'estructura_techo': ((183, 189, 195, 255), .55, .5), 'cubierta': ((38, 39, 42, 255), 0, .9),
+ 'madera': ((185, 99, 26, 255), 0, .6)}
+def styled(m, name):
+    rgba, met, rough = STYLE[name]
+    mat = trimesh.visual.material.PBRMaterial(name=name, baseColorFactor=rgba, metallicFactor=met, roughnessFactor=rough,
+                                              alphaMode='BLEND' if rgba[3] < 255 else 'OPAQUE', doubleSided=True)
+    m.visual = trimesh.visual.TextureVisuals(material=mat); return m
 scene = trimesh.Scene(); report = {}
 for name, ms in layers.items():
-    m = to_three(trimesh.util.concatenate(ms))
+    m = styled(to_three(trimesh.util.concatenate(ms)), name)
     assert m.volume > 0, f'{name}: orientación invertida'
     scene.add_geometry(m, node_name=name, geom_name=name)
     report[name] = dict(piezas=len(ms), vol_m3=round(float(m.volume), 2))
 (OUT / 'casa.glb').write_bytes(scene.export(file_type='glb'))
-(OUT / 'casa.obj').write_text(scene.export(file_type='obj'))
+scene.export(str(OUT / 'casa.obj'), include_color=True)
 
 # ---------------- verificación contra los planos ----------------
 chk = []

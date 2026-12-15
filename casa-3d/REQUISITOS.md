@@ -33,6 +33,7 @@
 | terreno | 1 | 210.0 |
 | cimientos | 23 | 19.79 |
 | muros_ext | 94 | 1.96 |
+| revestimiento | 397 | 0.82 |
 | muros_estructura | 416 | 2.1 |
 | ventanas_marcos | 32 | 0.16 |
 | ventanas_vidrio | 8 | 0.09 |
@@ -40,5 +41,5 @@
 | tabiques | 56 | 1.3 |
 | frontones | 4 | 2.1 |
 | estructura_techo | 512 | 5.05 |
-| cubierta | 136 | 2.03 |
+| cubierta | 146 | 1.97 |
 | madera | 11 | 0.14 |
