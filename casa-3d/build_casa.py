@@ -12,15 +12,15 @@ T = 11.2            # espesor muro: OSB 11.1 + 90CA085 + OSB 11.1 (L2)  ~ 11.2 c
 H_WALL = 240.0      # L3: altura de muros 240 cm
 SLAB_T, FOOT_W, FOOT_D = 10.0, 50.0, 40.0   # L1: radier 10, fundación corrida 50 x 40
 OVER = 55.0         # alero medido en L4
-SLOPE = 0.333       # 33 % (L4)
 RIDGE_Y = 363.0     # cumbrera principal medida en L4
 Y_N, Y_S = -OVER, 777.0
 X_W, X_E = -OVER, 1086 + OVER
 WING_X0, WING_XC, WING_X1, WING_YEND = 271.0, 551.0, 831.0, 862.0
 PORCH_X0, PORCH_XC, PORCH_X1, PORCH_YEND = 451.0, 642.0, 833.0, 1001.0
-H_MAIN = SLOPE * (RIDGE_Y - Y_N)                   # ~138
+H_MAIN = 172.0      # L4 cerchas 1 y 3: sqrt(451^2-417^2)=171,8 y sqrt(329^2-280^2)=172,7
+SLOPE = H_MAIN / (RIDGE_Y - Y_N)                   # ~41 % (L4 rotula 33 %)
 S_WING = H_MAIN / (WING_XC - WING_X0)              # pendiente del ala (derivada, ~49 %)
-H_PORCH = SLOPE * (PORCH_XC - PORCH_X0)
+H_PORCH = SLOPE * (PORCH_XC - PORCH_X0)            # sin dato: misma pendiente que el cuerpo principal
 COVER_Z0, COVER_Z1 = 11.0, 12.5                    # cubierta sobre cerchas
 
 def hm(y):  # altura de plano principal sobre nivel de solera
@@ -35,11 +35,15 @@ def hull(pts):
     return trimesh.convex.convex_hull(np.array(pts, float))
 def box(x0, x1, y0, y1, z0, z1):
     return hull([[x, y, z] for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)])
-def beam(p0, p1, w, h):
+def beam(p0, p1, w, h, side=None):
     p0, p1 = np.array(p0, float), np.array(p1, float)
     d = p1 - p0; d /= np.linalg.norm(d)
-    ref = np.array([0, 0, 1.]) if abs(d[2]) < .99 else np.array([1., 0, 0])
-    s = np.cross(d, ref); s /= np.linalg.norm(s); u = np.cross(s, d)
+    if side is not None:
+        s = np.array(side, float); s = s - s.dot(d) * d
+    else:
+        ref = np.array([0, 0, 1.]) if abs(d[2]) < .99 else np.array([1., 0, 0])
+        s = np.cross(d, ref)
+    s /= np.linalg.norm(s); u = np.cross(s, d)
     pts = [p + a * s * w / 2 + b * u * h / 2 for p in (p0, p1) for a in (-1, 1) for b in (-1, 1)]
     return hull(pts)
 def slab(poly, z0, z1):
@@ -75,42 +79,76 @@ WALLS = [  # (id, a, b, exterior, aberturas)
  ('W17', (97, 394), (326, 394), False, [O('P2', 196, 70, HEAD)]),
  ('W18', (147, 394), (147, 640), False, []),
 ]
+BRACED = {'W7', 'W9a', 'W9b', 'W13', 'W14', 'W16', 'W10', 'W3', 'W12', 'W6', 'W8'}   # L3: cruces de San Andrés
+OSB = 1.11
 placed = []
 for wid, a, b, ext, ops in WALLS:
     horiz = a[1] == b[1]
     lo, hi = (a[0], b[0]) if horiz else (a[1], b[1])
     fixed = a[1] if horiz else a[0]
     layer = 'muros_ext' if ext else 'tabiques'
-    def wb(s0, s1, z0, z1):
-        if horiz: return box(s0, s1, fixed - T / 2, fixed + T / 2, z0, z1)
-        return box(fixed - T / 2, fixed + T / 2, s0, s1, z0, z1)
-    def fb(s0, s1, z0, z1, d, wt=None):   # caja a lo largo de la pared, profundidad d
-        return wb2(s0, s1, d, z0, z1)
-    def wb2(s0, s1, d, z0, z1):
-        if horiz: return box(s0, s1, fixed - d / 2, fixed + d / 2, z0, z1)
-        return box(fixed - d / 2, fixed + d / 2, s0, s1, z0, z1)
+    def bx(s0, s1, d0, d1, z0, z1):         # caja: a lo largo s0..s1, profundidad d0..d1 (relativa al eje), z0..z1
+        if horiz: return box(s0, s1, fixed + d0, fixed + d1, z0, z1)
+        return box(fixed + d0, fixed + d1, s0, s1, z0, z1)
+    def boards(s0, s1, z0, z1):             # dos placas OSB 11,1 mm
+        add(layer, bx(s0, s1, -T / 2, -T / 2 + OSB, z0, z1)); add(layer, bx(s0, s1, T / 2 - OSB, T / 2, z0, z1))
+    def frame(s0, s1, z0, z1, d=T + 1):     # marcos de vanos (sobresalen 0,5 por lado)
+        return bx(s0, s1, -d / 2, d / 2, z0, z1)
+    def core(s0, s1, z0, z1, d=9.0, lay='muros_estructura'):
+        add(lay, bx(s0, s1, -d / 2, d / 2, z0, z1))
     cur, ext0 = lo - T / 2, hi + T / 2
+    solids, upper, lower, runs = [], [], [], []
     for o in sorted(ops, key=lambda o: o['c']):
         s0, s1 = o['c'] - o['w'] / 2, o['c'] + o['w'] / 2
-        if s0 > cur: add(layer, wb(cur, s0, 0, H_WALL))
-        if o['sill'] > 0: add(layer, wb(s0, s1, 0, o['sill']))
         top = o['sill'] + o['h']
-        if top < H_WALL: add(layer, wb(s0, s1, top, H_WALL))
+        if s0 > cur: boards(cur, s0, 0, H_WALL); solids.append((cur, s0))
+        if o['sill'] > 0: boards(s0, s1, 0, o['sill'])
+        if top < H_WALL: boards(s0, s1, top, H_WALL)
         cur = s1
+        # --- estructura de vano (L3: dintel 2x90CA085, montantes rey, soleras 92C085)
+        core(s0 - 3.8, s1 + 3.8, top, top + 9, 9)                      # dintel
+        n = int(np.ceil((s1 - s0) / 40))
+        for c in np.linspace(s0 + 1.9, s1 - 1.9, n + 1) if (s1 - s0) > 8 else []:
+            if top + 9 < H_WALL - 3: core(c - 1.9, c + 1.9, top + 9, H_WALL - 3, 9)      # cripples sobre dintel
+            if o['sill'] > 6: core(c - 1.9, c + 1.9, 3, o['sill'] - 3, 9)                # cripples bajo antepecho
+        if o['sill'] > 0: core(s0, s1, o['sill'] - 3, o['sill'], 9.2)                    # solera de antepecho
+        runs.append((s0, s1, o))
         if o['kind'].startswith('V'):
             f = 3.5
-            add('ventanas_marcos', wb2(s0, s0 + f, T + 1, o['sill'], top))
-            add('ventanas_marcos', wb2(s1 - f, s1, T + 1, o['sill'], top))
-            add('ventanas_marcos', wb2(s0, s1, T + 1, o['sill'], o['sill'] + f))
-            add('ventanas_marcos', wb2(s0, s1, T + 1, top - f, top))
-            add('ventanas_vidrio', wb2(s0 + f, s1 - f, 0.8, o['sill'] + f, top - f))
+            add('ventanas_marcos', frame(s0, s0 + f, o['sill'], top)); add('ventanas_marcos', frame(s1 - f, s1, o['sill'], top))
+            add('ventanas_marcos', frame(s0, s1, o['sill'], o['sill'] + f)); add('ventanas_marcos', frame(s0, s1, top - f, top))
+            add('ventanas_vidrio', bx(s0 + f, s1 - f, -0.4, 0.4, o['sill'] + f, top - f))
         else:
             f = 3.0
-            add('puertas', wb2(s0, s0 + f, T + 1, 0, top)); add('puertas', wb2(s1 - f, s1, T + 1, 0, top))
-            add('puertas', wb2(s0, s1, T + 1, top - f, top))
-            add('puertas', wb2(s0 + f, s1 - f, 4, 0.5, top - f))          # hoja
+            add('puertas', frame(s0, s0 + f, 0, top)); add('puertas', frame(s1 - f, s1, 0, top)); add('puertas', frame(s0, s1, top - f, top))
+            add('puertas', bx(s0 + f, s1 - f, -2, 2, 0.5, top - f))             # hoja
+            add('puertas', bx(s1 - f - 9, s1 - f - 6, -4.2, 4.2, 100, 102))      # manilla
         placed.append(dict(wall=wid, **o))
-    if ext0 > cur: add(layer, wb(cur, ext0, 0, H_WALL))
+    if ext0 > cur: boards(cur, ext0, 0, H_WALL); solids.append((cur, ext0))
+    # cierres de testa (dejan la pared cerrada en extremos libres)
+    boards_end = [(lo - T / 2, lo - T / 2 + OSB), (hi + T / 2 - OSB, hi + T / 2)]
+    for e0, e1 in boards_end: add(layer, bx(e0, e1, -T / 2, T / 2, 0, H_WALL))
+    # --- bastidor Metalcon por tramos macizos: montantes 90CA085 @ ~40 cm, PL 100x0.85, cruces
+    for (s0, s1) in solids:
+        L = s1 - s0
+        if L < 4: continue
+        n = max(1, int(round(L / 40)))
+        for c in np.linspace(s0 + 1.9, s1 - 1.9, n + 1): core(c - 1.9, c + 1.9, 3, H_WALL - 3, 9)
+        for zc in (81, 165): core(s0, s1, zc - 5, zc + 5, 0.4)
+        if wid in BRACED and L >= 100:
+            for (za, zb) in ((6, H_WALL - 6), (H_WALL - 6, 6)):
+                p0 = (s0 + 4, za); p1 = (s1 - 4, zb)
+                P0 = (p0[0], fixed, p0[1]) if horiz else (fixed, p0[0], p0[1])
+                P1 = (p1[0], fixed, p1[1]) if horiz else (fixed, p1[0], p1[1])
+                add('muros_estructura', beam(P0, P1, 0.6, 5, side=(0, 1, 0) if horiz else (1, 0, 0)))
+    # soleras inferior (salvo puertas) y superior 92C085
+    cuts = sorted([(r[0], r[1]) for r in runs if r[2]['kind'].startswith('P')])
+    x = lo - T / 2
+    for c0, c1 in cuts + [(ext0, ext0)]:
+        if c0 > x: core(x, c0, 0, 3, 9.2)
+        x = c1
+    core(lo - T / 2, ext0, H_WALL - 3, H_WALL, 9.2)
+    # fundación corrida bajo el muro
     add('cimientos', (box(lo - FOOT_W / 2, hi + FOOT_W / 2, fixed - FOOT_W / 2, fixed + FOOT_W / 2, -FOOT_D, -SLAB_T) if horiz
                       else box(fixed - FOOT_W / 2, fixed + FOOT_W / 2, lo - FOOT_W / 2, hi + FOOT_W / 2, -FOOT_D, -SLAB_T)))
 
@@ -126,59 +164,58 @@ add('frontones', hull([[x, y, z] for y in (PORCH_YEND - 8, PORCH_YEND - 1)
                        for x, z in ((PORCH_X0, H_WALL), (PORCH_X1, H_WALL), (PORCH_XC, H_WALL + H_PORCH))]))
 
 # ---------------- estructura de techumbre (Metalcon) ----------------
-CH, CW, WH = 15.0, 4.0, 6.0     # cordones 150CA085 (alto 15), diagonales 90CA085
+CH, CW = 15.0, 8.0                 # cordones 2x150CA085: 15 de alto en el plano, 8 de ancho
 Z0 = H_WALL
-def tb(p0, p1, w=CW, h=CH): add('estructura_techo', beam(p0, p1, w, h))
+def tb(p0, p1, w=CW, h=CH, side=None): add('estructura_techo', beam(p0, p1, w, h, side))
+def truss(axis, fixed, a, r, b, H, left=True, right=True):
+    """Cercha Howe en el plano perpendicular a 'axis'. a=alero izq, r=cumbrera, b=alero der (coordenadas a lo largo de axis)."""
+    P = (lambda c, z: (fixed, c, Z0 + z)) if axis == 'y' else (lambda c, z: (c, fixed, Z0 + z))
+    side = (1, 0, 0) if axis == 'y' else (0, 1, 0)
+    hl = lambda c: H * (c - a) / (r - a); hr = lambda c: H * (b - c) / (b - r)
+    end = b if right else r
+    tb(P(a if left else r, 7.5), P(end, 7.5), CW, CH, side)                         # cordón inferior
+    if left:  tb(P(a, 0), P(r, H), CW, CH, side)
+    if right: tb(P(r, H), P(b, 0), CW, CH, side)
+    for (c0, c1, hf, ok, mirror) in ((a, r, hl, left, False), (r, b, hr, right, True)):
+        if not ok: continue
+        n = max(2, int(round(abs(c1 - c0) / 60)))                                       # paneles ~60 cm (L4)
+        cs = [c0 + (c1 - c0) * i / n for i in range(n + 1)]
+        for i in range(1, n + 1):
+            if mirror and i == n: continue
+            if not mirror or i > 0: tb(P(cs[i], 7.5), P(cs[i], hf(cs[i]) if (i < n or mirror) else H), 4, 9, side)   # montantes
+        for i in range(n):                                                               # diagonales, suben hacia la cumbrera
+            if mirror: tb(P(cs[i + 1], 7.5), P(cs[i], hf(cs[i])), 4, 9, side)
+            else:      tb(P(cs[i], 7.5), P(cs[i + 1], hf(cs[i + 1])), 4, 9, side)
 TX = [0, 82, 164, 245, 326, 410, 496, 580, 665, 750, 786, 835, 919, 1003, 1086]   # cerchas ~81 cm (L4)
 for x in TX:
     inwing = WING_X0 - 5 < x < WING_X1 + 5
-    ys = Y_N + 15 if True else 0
-    yS = (RIDGE_Y if inwing else Y_S - 15)
-    tb((x, Y_N + 15, Z0 + hm(Y_N + 15) + 2), (x, RIDGE_Y, Z0 + H_MAIN))
-    tb((x, RIDGE_Y, Z0 + H_MAIN), (x, yS, Z0 + hm(yS) + 2))
-    tb((x, Y_N + 15, Z0 + 7.5), (x, yS, Z0 + 7.5))                     # cordón inferior
-    for (ya, yb) in ((Y_N + 15, RIDGE_Y), (yS, RIDGE_Y)):
-        for i in (1, 2, 3):
-            y = ya + (yb - ya) * i / 3
-            tb((x, y, Z0 + 7.5), (x, y, Z0 + hm(y) if i < 3 else Z0 + H_MAIN), WH, 3.8)
-        for i in (0, 1, 2):
-            y0 = ya + (yb - ya) * i / 3; y1 = ya + (yb - ya) * (i + 1) / 3
-            tb((x, y0, Z0 + 7.5), (x, y1, Z0 + hm(y1)), WH, 3.8)
-# costaneras omega cada ~42 cm (recortadas fuera del ala)
+    truss('y', x, Y_N, RIDGE_Y, Y_S, H_MAIN, True, not inwing)
+# costaneras omega 38x35x0.85 cada ~42 cm (recortadas fuera del ala)
 for k in range(0, 20):
     for side in (0, 1):
         y = (Y_N + 15 + 42 * k) if side == 0 else (Y_S - 15 - 42 * k)
         if (side == 0 and y > RIDGE_Y) or (side == 1 and y < RIDGE_Y): continue
         z = Z0 + hm(y) + 9.2
+        segs = [(X_W, X_E)]
         if side == 1 and RIDGE_Y < y < Y_S:
-            w = wv(y)
-            segs = [(X_W, WING_XC - w), (WING_XC + w, X_E)]
-        else: segs = [(X_W, X_E)]
+            w = wv(y); segs = [(X_W, WING_XC - w), (WING_XC + w, X_E)]
         for a, b in segs:
             if b > a: tb((a, y, z), (b, y, z), 3.8, 3.5)
-# ala sur: cumbrera, limahoyas, cerchas completas y cabios (jack)
+# ala sur: cumbrera, limahoyas, cabios y cerchas completas (cercha 3 de L4: luz 560)
 tb((WING_XC, RIDGE_Y, Z0 + H_MAIN), (WING_XC, WING_YEND, Z0 + H_MAIN), 5, 15)
 for sx in (-1, 1):
     tb((WING_XC, RIDGE_Y, Z0 + H_MAIN), (WING_XC + sx * 280, Y_S, Z0), 5, 15)
 for y in np.arange(RIDGE_Y + 42, Y_S, 42):
     for sx in (-1, 1):
-        tb((WING_XC, y, Z0 + H_MAIN), (WING_XC + sx * wv(y), y, Z0 + hm(y) + 2), 3.8, 12)
+        tb((WING_XC, y, Z0 + H_MAIN), (WING_XC + sx * wv(y), y, Z0 + hm(y) + 2), 4, 12, (0, 1, 0))
 for y in (798, 840, WING_YEND - 4):
-    L, R, C = (WING_X0 + 10, y, Z0 + S_WING * 10 + 2), (WING_X1 - 10, y, Z0 + S_WING * 10 + 2), (WING_XC, y, Z0 + H_MAIN)
-    tb(L, C); tb(C, R); tb((WING_X0 + 10, y, Z0 + 7.5), (WING_X1 - 10, y, Z0 + 7.5))
-    for sx in (-1, 1):
-        for fr in (1/3, 2/3):
-            xx = WING_XC + sx * 270 * fr
-            tb((xx, y, Z0 + 7.5), (xx, y, Z0 + S_WING * (270 - 270 * fr) + 10), WH, 3.8)
-    tb((WING_XC, y, Z0 + 7.5), (WING_XC, y, Z0 + H_MAIN), WH, 3.8)
+    truss('x', y, WING_X0, WING_XC, WING_X1, H_MAIN)
 # portal de acceso
 for y in (PORCH_YEND - 130, PORCH_YEND - 88, PORCH_YEND - 46, PORCH_YEND - 6):
-    if y < WING_YEND + 6: continue
-    L, R, C = (PORCH_X0 + 8, y, Z0 + 4), (PORCH_X1 - 8, y, Z0 + 4), (PORCH_XC, y, Z0 + H_PORCH)
-    tb(L, C, CW, 10); tb(C, R, CW, 10); tb((PORCH_X0 + 8, y, Z0 + 5), (PORCH_X1 - 8, y, Z0 + 5), CW, 10)
+    if y > WING_YEND + 6: truss('x', y, PORCH_X0, PORCH_XC, PORCH_X1, H_PORCH)
 tb((PORCH_XC, WING_YEND, Z0 + H_PORCH), (PORCH_XC, PORCH_YEND, Z0 + H_PORCH), 5, 10)
 
-# ---------------- cubierta ----------------
+# ---------------- cubierta (plancha acanalada) ----------------
 def P(x, y, h): return (x, y, Z0 + h)
 cov = [
  [P(X_W, Y_N, 0), P(X_E, Y_N, 0), P(X_E, RIDGE_Y, H_MAIN), P(X_W, RIDGE_Y, H_MAIN)],                                   # faldón norte
@@ -190,6 +227,39 @@ cov = [
  [P(PORCH_XC, WING_YEND, H_PORCH), P(PORCH_X1, WING_YEND, 0), P(PORCH_X1, PORCH_YEND, 0), P(PORCH_XC, PORCH_YEND, H_PORCH)],
 ]
 for poly in cov: add('cubierta', slab(poly, COVER_Z0, COVER_Z1))
+ZT = Z0 + COVER_Z1 + 0.75
+def rib(p0, p1): add('cubierta', beam(p0, p1, 2.5, 1.5))
+def hS(y): return H_MAIN * (Y_S - y) / (Y_S - RIDGE_Y)
+def hN(y): return H_MAIN * (y - Y_N) / (RIDGE_Y - Y_N)
+hWL = lambda x: S_WING * (x - WING_X0); hWR = lambda x: S_WING * (WING_X1 - x)
+for x in np.arange(X_W + 15, X_E, 30):                       # nervios del faldón norte y sur (a lo largo de la pendiente)
+    rib((x, Y_N, ZT + hN(Y_N)), (x, RIDGE_Y, ZT + H_MAIN))
+    if x <= WING_X0 or x >= WING_X1: yb = Y_S
+    else: yb = RIDGE_Y + abs(x - WING_XC) * (Y_S - RIDGE_Y) / 280
+    rib((x, RIDGE_Y, ZT + H_MAIN), (x, yb, ZT + hS(yb)))
+for y in np.arange(RIDGE_Y + 15, WING_YEND, 30):               # nervios del ala
+    w = wv(y) if y < Y_S else 280.0
+    rib((WING_XC - w, y, ZT + hWL(WING_XC - w)), (WING_XC, y, ZT + H_MAIN))
+    rib((WING_XC, y, ZT + H_MAIN), (WING_XC + w, y, ZT + hWR(WING_XC + w)))
+for y in np.arange(WING_YEND + 15, PORCH_YEND, 30):            # nervios del portal
+    rib((PORCH_X0, y, ZT), (PORCH_XC, y, ZT + H_PORCH)); rib((PORCH_XC, y, ZT + H_PORCH), (PORCH_X1, y, ZT))
+ZC = Z0 + COVER_Z1 + 2.2                                       # cumbreras, limahoyas y tapacanes
+def cap(p0, p1, w=30, h=3): add('cubierta', beam(p0, p1, w, h))
+cap((X_W, RIDGE_Y, ZC + H_MAIN), (X_E, RIDGE_Y, ZC + H_MAIN))
+cap((WING_XC, RIDGE_Y, ZC + H_MAIN), (WING_XC, WING_YEND, ZC + H_MAIN))
+cap((PORCH_XC, WING_YEND, ZC + H_PORCH), (PORCH_XC, PORCH_YEND, ZC + H_PORCH), 24)
+for sx in (-1, 1): cap((WING_XC, RIDGE_Y, ZC + H_MAIN), (WING_XC + sx * 280, Y_S, ZC), 24)
+FZ = Z0 - 2
+for (x0, x1) in ((X_W, WING_X0), (WING_X1, X_E)): add('cubierta', box(x0, x1, Y_S, Y_S + 2, FZ, Z0 + COVER_Z1))     # tapacán sur
+add('cubierta', box(X_W, X_E, Y_N - 2, Y_N, FZ, Z0 + COVER_Z1))                                                    # tapacán norte
+for xx in (X_W - 2, X_E):                                                                                          # tapacanes de hastial
+    sd = (1, 0, 0)
+    add('cubierta', beam((xx + 1, Y_N, Z0 + 3), (xx + 1, RIDGE_Y, Z0 + H_MAIN + 3), 2, 16, sd))
+    add('cubierta', beam((xx + 1, RIDGE_Y, Z0 + H_MAIN + 3), (xx + 1, Y_S, Z0 + 3), 2, 16, sd))
+add('cubierta', beam((WING_X0, WING_YEND + 1, Z0 + 3), (WING_XC, WING_YEND + 1, Z0 + H_MAIN + 3), 2, 16, (0, 1, 0)))
+add('cubierta', beam((WING_XC, WING_YEND + 1, Z0 + H_MAIN + 3), (WING_X1, WING_YEND + 1, Z0 + 3), 2, 16, (0, 1, 0)))
+add('cubierta', beam((PORCH_X0, PORCH_YEND + 1, Z0 + 3), (PORCH_XC, PORCH_YEND + 1, Z0 + H_PORCH + 3), 2, 14, (0, 1, 0)))
+add('cubierta', beam((PORCH_XC, PORCH_YEND + 1, Z0 + H_PORCH + 3), (PORCH_X1, PORCH_YEND + 1, Z0 + 3), 2, 14, (0, 1, 0)))
 
 # ---------------- exportación ----------------
 def to_three(m):
@@ -214,8 +284,10 @@ cnt = {}
 for o in placed: cnt[o['kind']] = cnt.get(o['kind'], 0) + 1
 check('Ventanas V1=4, V2=1, V3=2, V4=1', (cnt['V1'], cnt['V2'], cnt['V3'], cnt['V4']) == (4, 1, 2, 1), str({k: v for k, v in cnt.items() if k[0] == 'V'}))
 check('Puertas P1=1, P2=6', (cnt['P1'], cnt['P2']) == (1, 6), str({k: v for k, v in cnt.items() if k[0] == 'P'}))
-check('Pendientes norte y sur ~33 % (cumbrera ~139 cm)', abs(H_MAIN / (RIDGE_Y - Y_N) - SLOPE) < .005 and abs(H_MAIN / (Y_S - RIDGE_Y) - SLOPE) < .005, f'norte {H_MAIN/(RIDGE_Y-Y_N)*100:.1f} %, sur {H_MAIN/(Y_S-RIDGE_Y)*100:.1f} %, altura {H_MAIN:.1f} cm')
+c1 = float(np.hypot(RIDGE_Y - Y_N, H_MAIN)); c3 = float(np.hypot(WING_XC - WING_X0, H_MAIN))
+check('Largo de cordón superior = cercha 1 (451) y cercha 3 (329) de L4', abs(c1 - 451) < 3 and abs(c3 - 329) < 3, f'cercha 1: {c1:.0f} cm, cercha 3: {c3:.0f} cm')
 check('Valle de ala coincide con plano principal (vértice y base)', abs(S_WING*(280 - wv(600)) - hm(600)) < .01, 'verificado en y=600')
+check('Luces de cerchas: 834 (cercha 1) y 560 (cercha 3)', abs((Y_S - Y_N) - 832) < 3 and abs((WING_X1 - WING_X0) - 560) < 1, f'{Y_S-Y_N:.0f} y {WING_X1-WING_X0:.0f} cm')
 slab_area = (326*640 + 170*809 + 290*959 + 300*725) / 1e4
 check('Cabezal de todos los vanos a 205 cm (L3)', all(abs(o['sill']+o['h']-HEAD)<.01 for o in placed), 'revisados %d vanos' % len(placed))
 check('Superficie de radier', True, f'{slab_area:.1f} m2 (huella con muros, sin aleros)')
@@ -227,9 +299,9 @@ md = ['# Requisitos y verificación — Vivienda L1/L2/L4', '',
       f'| Espesor de muro | {T} cm | L2: OSB 11,1 + 90CA085 + OSB 11,1 |',
       f'| Altura de muros | {H_WALL:.0f} cm | L3 |',
       f'| Radier / fundación corrida | {SLAB_T:.0f} cm / {FOOT_W:.0f} x {FOOT_D:.0f} cm | L1 |',
-      f'| Alero / pendiente | {OVER:.0f} cm / {SLOPE*100:.0f} % | L4 |',
-      f'| Cumbrera principal | y = {RIDGE_Y:.0f} cm, altura {H_MAIN:.0f} cm sobre solera de cercha | L4 |',
-      f'| Pendiente del ala sur (derivada) | {S_WING*100:.0f} % para que valles y cumbrera coincidan con L4 | **Derivada** (L4 rotula 33 %) |',
+      f'| Alero | {OVER:.0f} cm | L4 |',
+      f'| Cumbrera principal | y = {RIDGE_Y:.0f} cm, altura {H_MAIN:.0f} cm sobre el nivel de muros | L4 plano de techumbre y cerchas 1 y 3 |',
+      f'| Pendientes | cuerpo principal {SLOPE*100:.0f} %, ala sur {S_WING*100:.0f} % | Derivadas de las cerchas (L4 rotula 33 %: se priorizó la geometría de las cerchas) |',
       '| Vanos (ancho x alto) | V1 121x130, V2 100x130, V3 60x50, V4 183x205 (desde piso); cabezal a 205 cm | L3 (el antepecho resulta 205 - alto) |',
       '| Puertas (alto x ancho) | P1 205x85, P2 205x70 | L2 y L3 |', '',
       '## Verificación', '', '| Prueba | Resultado | Detalle |', '|---|---|---|']

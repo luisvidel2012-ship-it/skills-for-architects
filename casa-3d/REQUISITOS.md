@@ -7,9 +7,9 @@
 | Espesor de muro | 11.2 cm | L2: OSB 11,1 + 90CA085 + OSB 11,1 |
 | Altura de muros | 240 cm | L3 |
 | Radier / fundación corrida | 10 cm / 50 x 40 cm | L1 |
-| Alero / pendiente | 55 cm / 33 % | L4 |
-| Cumbrera principal | y = 363 cm, altura 139 cm sobre solera de cercha | L4 |
-| Pendiente del ala sur (derivada) | 50 % para que valles y cumbrera coincidan con L4 | **Derivada** (L4 rotula 33 %) |
+| Alero | 55 cm | L4 |
+| Cumbrera principal | y = 363 cm, altura 172 cm sobre el nivel de muros | L4 plano de techumbre y cerchas 1 y 3 |
+| Pendientes | cuerpo principal 41 %, ala sur 61 % | Derivadas de las cerchas (L4 rotula 33 %: se priorizó la geometría de las cerchas) |
 | Vanos (ancho x alto) | V1 121x130, V2 100x130, V3 60x50, V4 183x205 (desde piso); cabezal a 205 cm | L3 (el antepecho resulta 205 - alto) |
 | Puertas (alto x ancho) | P1 205x85, P2 205x70 | L2 y L3 |
 
@@ -20,8 +20,9 @@
 | Huella exterior (ejes 1-5 x A-G) | OK | 1097.2 x 970.2 cm (cota L2: 1086 x 959 + espesor) |
 | Ventanas V1=4, V2=1, V3=2, V4=1 | OK | {'V1': 4, 'V4': 1, 'V3': 2, 'V2': 1} |
 | Puertas P1=1, P2=6 | OK | {'P2': 6, 'P1': 1} |
-| Pendientes norte y sur ~33 % (cumbrera ~139 cm) | OK | norte 33.3 %, sur 33.6 %, altura 139.2 cm |
+| Largo de cordón superior = cercha 1 (451) y cercha 3 (329) de L4 | OK | cercha 1: 452 cm, cercha 3: 329 cm |
 | Valle de ala coincide con plano principal (vértice y base) | OK | verificado en y=600 |
+| Luces de cerchas: 834 (cercha 1) y 560 (cercha 3) | OK | 832 y 560 cm |
 | Cabezal de todos los vanos a 205 cm (L3) | OK | revisados 15 vanos |
 | Superficie de radier | OK | 84.2 m2 (huella con muros, sin aleros) |
 
@@ -31,11 +32,12 @@
 |---|---|---|
 | terreno | 1 | 210.0 |
 | cimientos | 23 | 19.79 |
-| muros_ext | 37 | 9.6 |
+| muros_ext | 94 | 1.96 |
+| muros_estructura | 416 | 2.1 |
 | ventanas_marcos | 32 | 0.16 |
 | ventanas_vidrio | 8 | 0.09 |
-| puertas | 28 | 0.5 |
-| tabiques | 19 | 6.29 |
-| frontones | 4 | 1.73 |
-| estructura_techo | 313 | 2.49 |
-| cubierta | 7 | 1.64 |
+| puertas | 35 | 0.5 |
+| tabiques | 56 | 1.3 |
+| frontones | 4 | 2.1 |
+| estructura_techo | 512 | 5.05 |
+| cubierta | 147 | 2.18 |
