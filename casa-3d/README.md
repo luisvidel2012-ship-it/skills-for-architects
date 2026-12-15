@@ -12,7 +12,7 @@ Modelo generado a partir de las láminas estructurales L1 (fundación), L2 (muro
 | `vista_*.png` | Capturas |
 
 ## Capas
-Terreno · Fundación y radier · Muros exteriores (OSB) · Tabiques (OSB) · Estructura de muros (montantes 90CA085, soleras 92C085, dinteles, PL 100x0.85, cruces de San Andrés) · Frontones · Marcos · Vidrios · Puertas · Estructura de techo (cerchas Howe, costaneras, cabios, limahoyas) · Cubierta (plancha acanalada, cumbreras, tapacanes).
+Terreno · Fundación y radier · Muros exteriores (OSB) · Tabiques (OSB) · Estructura de muros (montantes 90CA085, soleras 92C085, dinteles, PL 100x0.85, cruces de San Andrés) · Frontones · Marcos · Vidrios · Puertas · Estructura de techo (cerchas Howe, costaneras, cabios, limahoyas) · Cubierta (negro grafito, cumbreras) · Madera (tapacanes y aleros).
 
 ## Decisiones que conviene revisar
 - Las pendientes salen de las cerchas de L4 (cordones de 451 y 329 cm → cumbrera a 172 cm): 41 % en el cuerpo principal y 61 % en el ala sur. L4 rotula 33 %.

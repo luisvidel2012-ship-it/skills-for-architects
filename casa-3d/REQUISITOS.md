@@ -40,4 +40,5 @@
 | tabiques | 56 | 1.3 |
 | frontones | 4 | 2.1 |
 | estructura_techo | 512 | 5.05 |
-| cubierta | 147 | 2.18 |
+| cubierta | 136 | 2.03 |
+| madera | 11 | 0.14 |

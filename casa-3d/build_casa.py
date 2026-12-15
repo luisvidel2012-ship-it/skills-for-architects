@@ -250,16 +250,16 @@ cap((WING_XC, RIDGE_Y, ZC + H_MAIN), (WING_XC, WING_YEND, ZC + H_MAIN))
 cap((PORCH_XC, WING_YEND, ZC + H_PORCH), (PORCH_XC, PORCH_YEND, ZC + H_PORCH), 24)
 for sx in (-1, 1): cap((WING_XC, RIDGE_Y, ZC + H_MAIN), (WING_XC + sx * 280, Y_S, ZC), 24)
 FZ = Z0 - 2
-for (x0, x1) in ((X_W, WING_X0), (WING_X1, X_E)): add('cubierta', box(x0, x1, Y_S, Y_S + 2, FZ, Z0 + COVER_Z1))     # tapacán sur
-add('cubierta', box(X_W, X_E, Y_N - 2, Y_N, FZ, Z0 + COVER_Z1))                                                    # tapacán norte
+for (x0, x1) in ((X_W, WING_X0), (WING_X1, X_E)): add('madera', box(x0, x1, Y_S, Y_S + 2, FZ, Z0 + COVER_Z1))     # tapacán sur
+add('madera', box(X_W, X_E, Y_N - 2, Y_N, FZ, Z0 + COVER_Z1))                                                    # tapacán norte
 for xx in (X_W - 2, X_E):                                                                                          # tapacanes de hastial
     sd = (1, 0, 0)
-    add('cubierta', beam((xx + 1, Y_N, Z0 + 3), (xx + 1, RIDGE_Y, Z0 + H_MAIN + 3), 2, 16, sd))
-    add('cubierta', beam((xx + 1, RIDGE_Y, Z0 + H_MAIN + 3), (xx + 1, Y_S, Z0 + 3), 2, 16, sd))
-add('cubierta', beam((WING_X0, WING_YEND + 1, Z0 + 3), (WING_XC, WING_YEND + 1, Z0 + H_MAIN + 3), 2, 16, (0, 1, 0)))
-add('cubierta', beam((WING_XC, WING_YEND + 1, Z0 + H_MAIN + 3), (WING_X1, WING_YEND + 1, Z0 + 3), 2, 16, (0, 1, 0)))
-add('cubierta', beam((PORCH_X0, PORCH_YEND + 1, Z0 + 3), (PORCH_XC, PORCH_YEND + 1, Z0 + H_PORCH + 3), 2, 14, (0, 1, 0)))
-add('cubierta', beam((PORCH_XC, PORCH_YEND + 1, Z0 + H_PORCH + 3), (PORCH_X1, PORCH_YEND + 1, Z0 + 3), 2, 14, (0, 1, 0)))
+    add('madera', beam((xx + 1, Y_N, Z0 + 3), (xx + 1, RIDGE_Y, Z0 + H_MAIN + 3), 2, 16, sd))
+    add('madera', beam((xx + 1, RIDGE_Y, Z0 + H_MAIN + 3), (xx + 1, Y_S, Z0 + 3), 2, 16, sd))
+add('madera', beam((WING_X0, WING_YEND + 1, Z0 + 3), (WING_XC, WING_YEND + 1, Z0 + H_MAIN + 3), 2, 16, (0, 1, 0)))
+add('madera', beam((WING_XC, WING_YEND + 1, Z0 + H_MAIN + 3), (WING_X1, WING_YEND + 1, Z0 + 3), 2, 16, (0, 1, 0)))
+add('madera', beam((PORCH_X0, PORCH_YEND + 1, Z0 + 3), (PORCH_XC, PORCH_YEND + 1, Z0 + H_PORCH + 3), 2, 14, (0, 1, 0)))
+add('madera', beam((PORCH_XC, PORCH_YEND + 1, Z0 + H_PORCH + 3), (PORCH_X1, PORCH_YEND + 1, Z0 + 3), 2, 14, (0, 1, 0)))
 
 # ---------------- exportación ----------------
 def to_three(m):

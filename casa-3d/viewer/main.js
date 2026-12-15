@@ -3,16 +3,17 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 // nombre de capa: [etiqueta, color, opacidad, contorno, estructura metálica]
 const LAYERS = {
-  terreno:['Terreno',0x93a37a], cimientos:['Fundación y radier',0xb9b6ae,1,1], muros_ext:['Muros exteriores (OSB)',0xe6dccb,1,1],
-  tabiques:['Tabiques interiores (OSB)',0xdcd3c3,1,1], muros_estructura:['Estructura de muros (Metalcon)',0xaab0b6,1,0,1],
-  frontones:['Frontones',0xdfd5c2,1,1], ventanas_marcos:['Marcos de ventana',0x3d4348], ventanas_vidrio:['Vidrios',0x9fd0ea,.4],
-  puertas:['Puertas',0x8a5a36], estructura_techo:['Estructura de techo (Metalcon)',0xb7bdc3,1,0,1], cubierta:['Cubierta',0x6b747b,1,1]
+  terreno:['Terreno',0x6b5441], cimientos:['Fundación y radier',0x9b9a95,1,1], muros_ext:['Muros exteriores (OSB)',0xf3f3ef,1,1],
+  tabiques:['Tabiques interiores (OSB)',0xe9e7e0,1,1], muros_estructura:['Estructura de muros (Metalcon)',0xaab0b6,1,0,1],
+  frontones:['Frontones',0xf3f3ef,1,1], ventanas_marcos:['Marcos de ventana (madera)',0xb9631a], ventanas_vidrio:['Vidrios',0x7f97a8,.45],
+  puertas:['Puertas',0xa85a1a], estructura_techo:['Estructura de techo (Metalcon)',0xb7bdc3,1,0,1], cubierta:['Cubierta',0x26272a,1,1],
+  madera:['Tapacanes y aleros (madera)',0xb9631a]
 };
-const scene = new THREE.Scene(); scene.background = new THREE.Color(0xdfe7ee);
-const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8fbbe6);
+const cam = new THREE.PerspectiveCamera(40, 1, 0.5, 120);
 const rd = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true}); rd.localClippingEnabled = true;
 rd.shadowMap.enabled = true; document.getElementById('v').appendChild(rd.domElement);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x778866, 1.1));
+scene.add(new THREE.HemisphereLight(0xffffff, 0x6b5441, 1.5));
 const sun = new THREE.DirectionalLight(0xffffff, 2.0); sun.position.set(-12,18,-10); sun.castShadow = true; sun.shadow.bias=-0.0005; sun.shadow.normalBias=0.01;
 sun.shadow.mapSize.set(4096,4096); Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20,near:1,far:60}); scene.add(sun);
 const ctl = new OrbitControls(cam, rd.domElement); ctl.maxPolarAngle = Math.PI/2.02;
