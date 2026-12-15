@@ -5,13 +5,13 @@
 | Ejes X 1-2-3-4-5 | 0 / 326 / 496 / 786 / 1086 cm | L1 (326, 170) y L2 (496, 290, 300) |
 | Ejes Y A-B-C-D-E-F-G | 0 / 306 / 426 / 640 / 725 / 809 / 959 cm | L1 / L2 |
 | Espesor de muro | 11.2 cm | L2: OSB 11,1 + 90CA085 + OSB 11,1 |
-| Altura de muros | 240 cm | **SUPUESTO** (falta L3) |
+| Altura de muros | 240 cm | L3 |
 | Radier / fundación corrida | 10 cm / 50 x 40 cm | L1 |
 | Alero / pendiente | 55 cm / 33 % | L4 |
 | Cumbrera principal | y = 363 cm, altura 139 cm sobre solera de cercha | L4 |
 | Pendiente del ala sur (derivada) | 50 % para que valles y cumbrera coincidan con L4 | **Derivada** (L4 rotula 33 %) |
-| Ventanas (ancho x alto) | V1 120x130, V2 100x130, V3 50x60, V4 200x183; antepecho 90 (V3 150, V4 40) | L2; antepechos SUPUESTO |
-| Puertas (alto x ancho) | P1 200x85, P2 200x70 | L2 |
+| Vanos (ancho x alto) | V1 121x130, V2 100x130, V3 60x50, V4 183x205 (desde piso); cabezal a 205 cm | L3 (el antepecho resulta 205 - alto) |
+| Puertas (alto x ancho) | P1 205x85, P2 205x70 | L2 y L3 |
 
 ## Verificación
 
@@ -22,6 +22,7 @@
 | Puertas P1=1, P2=6 | OK | {'P2': 6, 'P1': 1} |
 | Pendientes norte y sur ~33 % (cumbrera ~139 cm) | OK | norte 33.3 %, sur 33.6 %, altura 139.2 cm |
 | Valle de ala coincide con plano principal (vértice y base) | OK | verificado en y=600 |
+| Cabezal de todos los vanos a 205 cm (L3) | OK | revisados 15 vanos |
 | Superficie de radier | OK | 84.2 m2 (huella con muros, sin aleros) |
 
 ## Capas
@@ -30,11 +31,11 @@
 |---|---|---|
 | terreno | 1 | 210.0 |
 | cimientos | 23 | 19.79 |
-| muros_ext | 38 | 9.63 |
+| muros_ext | 37 | 9.6 |
 | ventanas_marcos | 32 | 0.16 |
-| ventanas_vidrio | 8 | 0.08 |
-| puertas | 28 | 0.48 |
-| tabiques | 19 | 6.31 |
+| ventanas_vidrio | 8 | 0.09 |
+| puertas | 28 | 0.5 |
+| tabiques | 19 | 6.29 |
 | frontones | 4 | 1.73 |
 | estructura_techo | 313 | 2.49 |
 | cubierta | 7 | 1.64 |

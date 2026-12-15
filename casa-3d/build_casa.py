@@ -9,7 +9,7 @@ OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent
 AX = {1: 0, 2: 326, 3: 496, 4: 786, 5: 1086}            # L2 (muros): 496+290+300 = 1086
 AY = {'A': 0, 'B': 306, 'C': 426, 'D': 640, 'E': 725, 'F': 809, 'G': 959}   # L1/L2
 T = 11.2            # espesor muro: OSB 11.1 + 90CA085 + OSB 11.1 (L2)  ~ 11.2 cm
-H_WALL = 240.0      # SUPUESTO (falta L3)
+H_WALL = 240.0      # L3: altura de muros 240 cm
 SLAB_T, FOOT_W, FOOT_D = 10.0, 50.0, 40.0   # L1: radier 10, fundación corrida 50 x 40
 OVER = 55.0         # alero medido en L4
 SLOPE = 0.333       # 33 % (L4)
@@ -52,26 +52,27 @@ for r in [(0, 326, 0, 640), (326, 496, 0, 809), (496, 786, 0, 959), (786, 1086, 
 
 # ---------------- muros ----------------
 def O(kind, c, w, h, sill=0.0): return dict(kind=kind, c=c, w=w, h=h, sill=sill)
-V1 = lambda c: O('V1', c, 120, 130, 90)
+HEAD = 205.0         # L3: cabezal de vanos y puertas a 205 cm
+V1 = lambda c: O('V1', c, 121, 130, HEAD - 130)
 WALLS = [  # (id, a, b, exterior, aberturas)
- ('W1', (0, 0), (1086, 0), True,  [V1(163), O('P2', 376, 70, 200), O('V4', 614, 200, 183, 40), V1(929)]),
+ ('W1', (0, 0), (1086, 0), True,  [V1(163), O('P2', 376, 70, HEAD), O('V4', 614, 183, HEAD, 0), V1(929)]),
  ('W2', (0, 0), (0, 640), True,   []),
- ('W3', (0, 640), (326, 640), True, [O('V3', 238, 50, 60, 150)]),
- ('W5', (326, 640), (326, 809), True, [O('V2', 709, 100, 130, 90)]),
+ ('W3', (0, 640), (326, 640), True, [O('V3', 238, 60, 50, HEAD - 50)]),
+ ('W5', (326, 640), (326, 809), True, [O('V2', 709, 100, 130, HEAD - 130)]),
  ('W6', (326, 809), (496, 809), True, []),
- ('W7', (496, 809), (496, 959), True, [O('P1', 897, 85, 200)]),
+ ('W7', (496, 809), (496, 959), True, [O('P1', 897, 85, HEAD)]),
  ('W8', (496, 959), (786, 959), True, [V1(640)]),
  ('W9b', (786, 725), (786, 959), True, []),
- ('W11', (1086, 0), (1086, 725), True, [O('V3', 366, 50, 60, 150)]),
+ ('W11', (1086, 0), (1086, 725), True, [O('V3', 366, 60, 50, HEAD - 50)]),
  ('W12', (786, 725), (1086, 725), True, [V1(925)]),
- ('W4', (326, 0), (326, 640), False, [O('P2', 345, 70, 200)]),
+ ('W4', (326, 0), (326, 640), False, [O('P2', 345, 70, HEAD)]),
  ('W9a', (786, 426), (786, 725), False, []),
  ('W13', (786, 0), (786, 306), False, []),
- ('W10', (786, 426), (1086, 426), False, [O('P2', 835, 70, 200)]),
- ('W14', (786, 306), (1086, 306), False, [O('P2', 835, 70, 200)]),
- ('W15', (878, 306), (878, 426), False, [O('P2', 352, 70, 200)]),
+ ('W10', (786, 426), (1086, 426), False, [O('P2', 835, 70, HEAD)]),
+ ('W14', (786, 306), (1086, 306), False, [O('P2', 835, 70, HEAD)]),
+ ('W15', (878, 306), (878, 426), False, [O('P2', 352, 70, HEAD)]),
  ('W16', (226, 306), (326, 306), False, []),
- ('W17', (97, 394), (326, 394), False, [O('P2', 196, 70, 200)]),
+ ('W17', (97, 394), (326, 394), False, [O('P2', 196, 70, HEAD)]),
  ('W18', (147, 394), (147, 640), False, []),
 ]
 placed = []
@@ -216,6 +217,7 @@ check('Puertas P1=1, P2=6', (cnt['P1'], cnt['P2']) == (1, 6), str({k: v for k, v
 check('Pendientes norte y sur ~33 % (cumbrera ~139 cm)', abs(H_MAIN / (RIDGE_Y - Y_N) - SLOPE) < .005 and abs(H_MAIN / (Y_S - RIDGE_Y) - SLOPE) < .005, f'norte {H_MAIN/(RIDGE_Y-Y_N)*100:.1f} %, sur {H_MAIN/(Y_S-RIDGE_Y)*100:.1f} %, altura {H_MAIN:.1f} cm')
 check('Valle de ala coincide con plano principal (vértice y base)', abs(S_WING*(280 - wv(600)) - hm(600)) < .01, 'verificado en y=600')
 slab_area = (326*640 + 170*809 + 290*959 + 300*725) / 1e4
+check('Cabezal de todos los vanos a 205 cm (L3)', all(abs(o['sill']+o['h']-HEAD)<.01 for o in placed), 'revisados %d vanos' % len(placed))
 check('Superficie de radier', True, f'{slab_area:.1f} m2 (huella con muros, sin aleros)')
 sup = {k: {'vol_m3': v['vol_m3']} for k, v in report.items()}
 md = ['# Requisitos y verificación — Vivienda L1/L2/L4', '',
@@ -223,13 +225,13 @@ md = ['# Requisitos y verificación — Vivienda L1/L2/L4', '',
       '| Ejes X 1-2-3-4-5 | 0 / 326 / 496 / 786 / 1086 cm | L1 (326, 170) y L2 (496, 290, 300) |',
       '| Ejes Y A-B-C-D-E-F-G | 0 / 306 / 426 / 640 / 725 / 809 / 959 cm | L1 / L2 |',
       f'| Espesor de muro | {T} cm | L2: OSB 11,1 + 90CA085 + OSB 11,1 |',
-      f'| Altura de muros | {H_WALL:.0f} cm | **SUPUESTO** (falta L3) |',
+      f'| Altura de muros | {H_WALL:.0f} cm | L3 |',
       f'| Radier / fundación corrida | {SLAB_T:.0f} cm / {FOOT_W:.0f} x {FOOT_D:.0f} cm | L1 |',
       f'| Alero / pendiente | {OVER:.0f} cm / {SLOPE*100:.0f} % | L4 |',
       f'| Cumbrera principal | y = {RIDGE_Y:.0f} cm, altura {H_MAIN:.0f} cm sobre solera de cercha | L4 |',
       f'| Pendiente del ala sur (derivada) | {S_WING*100:.0f} % para que valles y cumbrera coincidan con L4 | **Derivada** (L4 rotula 33 %) |',
-      '| Ventanas (ancho x alto) | V1 120x130, V2 100x130, V3 50x60, V4 200x183; antepecho 90 (V3 150, V4 40) | L2; antepechos SUPUESTO |',
-      '| Puertas (alto x ancho) | P1 200x85, P2 200x70 | L2 |', '',
+      '| Vanos (ancho x alto) | V1 121x130, V2 100x130, V3 60x50, V4 183x205 (desde piso); cabezal a 205 cm | L3 (el antepecho resulta 205 - alto) |',
+      '| Puertas (alto x ancho) | P1 205x85, P2 205x70 | L2 y L3 |', '',
       '## Verificación', '', '| Prueba | Resultado | Detalle |', '|---|---|---|']
 md += [f'| {n} | {"OK" if ok else "FALLA"} | {d} |' for n, ok, d in chk]
 md += ['', '## Capas', '', '| Capa | Piezas | Volumen m3 |', '|---|---|---|'] + [f'| {k} | {v["piezas"]} | {v["vol_m3"]} |' for k, v in report.items()]
