@@ -9,7 +9,11 @@ Modelo generado a partir de las láminas estructurales L1 (fundación), L2 (muro
 | `REQUISITOS.md` | Dimensiones con su fuente (lámina), supuestos y resultado de las verificaciones |
 | `build_casa.py` | Generador paramétrico (`python3 build_casa.py`; requiere `trimesh`, `numpy`, `scipy`) |
 | `viewer/` | Fuente del visor (`main.js`) y `build_viewer.py` (requiere `three` y `esbuild` vía npm) |
-| `vista_*.png` | Capturas |
+| `dimensiones.json` | Cotas (ejes, alturas, vanos y recintos) que usa el visor |
+| `vista_*.png` | Capturas (`vista_planta_medidas.png`: sala y cuartos) |
+
+## Medidas
+El visor trae el botón **Planta con medidas**: oculta el techo y muestra, sobre el piso, las medidas libres (entre caras de muro) y el área de la sala-comedor, los dormitorios, los baños y el pasillo, además de ejes, alturas y tamaño de cada vano. Los nombres de los recintos son inferidos (los planos no los rotulan). Tabla completa en `REQUISITOS.md`.
 
 ## Capas
 Terreno · Fundación y radier · Muros exteriores (OSB) · Tabiques (OSB) · Estructura de muros (montantes 90CA085, soleras 92C085, dinteles, PL 100x0.85, cruces de San Andrés) · Revestimiento exterior (tablas de 15 cm) · Frontones · Marcos · Vidrios · Puertas · Estructura de techo (cerchas Howe, costaneras, cabios, limahoyas) · Cubierta (tejas asfálticas por hileras, negro grafito, cumbreras) · Madera (tapacanes y aleros).

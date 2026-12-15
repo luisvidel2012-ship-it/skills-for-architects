@@ -134,7 +134,7 @@ for wid, a, b, ext, ops in WALLS:
             add('puertas', frame(s0, s0 + f, 0, top)); add('puertas', frame(s1 - f, s1, 0, top)); add('puertas', frame(s0, s1, top - f, top))
             add('puertas', bx(s0 + f, s1 - f, -2, 2, 0.5, top - f))             # hoja
             add('puertas', bx(s1 - f - 9, s1 - f - 6, -4.2, 4.2, 100, 102))      # manilla
-        placed.append(dict(wall=wid, **o))
+        placed.append(dict(wall=wid, pos=((o['c'], fixed) if horiz else (fixed, o['c'])), nrm=((0, sgn) if horiz else (sgn, 0)), ext=ext, **o))
     if ext0 > cur: boards(cur, ext0, 0, H_WALL); solids.append((cur, ext0))
     # cierres de testa (dejan la pared cerrada en extremos libres)
     boards_end = [(lo - T / 2, lo - T / 2 + OSB), (hi + T / 2 - OSB, hi + T / 2)]
@@ -299,6 +299,71 @@ for name, ms in layers.items():
 (OUT / 'casa.glb').write_bytes(scene.export(file_type='glb'))
 scene.export(str(OUT / 'casa.obj'), include_color=True)
 
+# ---------------- cotas para el visor ----------------
+xs = [AX[k] for k in sorted(AX)]; ys = [AY[k] for k in 'ABCDEFG']
+dims = {'ejes': [], 'alturas': [], 'vanos': [], 'ejes_x': [(f'{k}', AX[k]) for k in sorted(AX)], 'ejes_y': [(k, AY[k]) for k in 'ABCDEFG']}
+for i in range(len(xs) - 1):
+    dims['ejes'].append(dict(p0=[xs[i], 0, 0], p1=[xs[i + 1], 0, 0], off=[0, -150, 0], t=f'{xs[i+1]-xs[i]:.0f}'))
+dims['ejes'].append(dict(p0=[0, 0, 0], p1=[1086, 0, 0], off=[0, -215, 0], t='1086'))
+for i in range(len(ys) - 1):
+    dims['ejes'].append(dict(p0=[0, ys[i], 0], p1=[0, ys[i + 1], 0], off=[-150, 0, 0], t=f'{ys[i+1]-ys[i]:.0f}'))
+dims['ejes'].append(dict(p0=[0, 0, 0], p1=[0, 959, 0], off=[-215, 0, 0], t='959'))
+dims['alturas'] += [
+    dict(p0=[1086, 725, 0], p1=[1086, 725, H_WALL], off=[75, 0, 0], t=f'muros {H_WALL:.0f}'),
+    dict(p0=[0, RIDGE_Y, H_WALL], p1=[0, RIDGE_Y, H_WALL + H_MAIN], off=[-110, 0, 0], t=f'cumbrera +{H_MAIN:.0f}  (total {H_WALL+H_MAIN:.0f})'),
+    dict(p0=[0, Y_N, H_WALL], p1=[0, 0, H_WALL], off=[-85, 0, 0], t=f'alero {OVER:.0f}'),
+    dict(p0=[0, Y_S, H_WALL], p1=[0, 725, H_WALL], off=[-85, 0, 0], t=f'alero {Y_S-725:.0f}'),
+    dict(p0=[X_E, 0, 0], p1=[X_E, 0, -SLAB_T - 0], off=[40, 0, 0], t=f'radier {SLAB_T:.0f}'),
+]
+for o in placed:
+    cx, cy = o['pos']; nx, ny = o['nrm']; top = o['sill'] + o['h']; d = T / 2 + 22
+    txt = [f"{o['kind']}  {o['w']:.0f}x{o['h']:.0f}"] + ([f"antepecho {o['sill']:.0f}"] if o['kind'].startswith('V') and o['sill'] > 0 else [])
+    dims['vanos'].append(dict(p=[cx + nx * d, cy + ny * d, top + 16], t=txt, ext=bool(o['ext'])))
+# ---------------- recintos: medidas libres (entre caras de muro) ----------------
+from scipy import ndimage
+OX = OY = -20
+G = np.zeros((1000, 1130), bool)                       # [y, x] a 1 cm
+for r in [(0, 326, 0, 640), (326, 496, 0, 809), (496, 786, 0, 959), (786, 1086, 0, 725)]: G[r[2]-OY:r[3]-OY, r[0]-OX:r[1]-OX] = True
+for wid, a_, b_, ext_, ops_ in WALLS:
+    if a_[1] == b_[1]: G[int(a_[1] - T/2 - OY):int(np.ceil(a_[1] + T/2 - OY)), int(min(a_[0], b_[0]) - T/2 - OX):int(np.ceil(max(a_[0], b_[0]) + T/2 - OX))] = False
+    else:              G[int(min(a_[1], b_[1]) - T/2 - OY):int(np.ceil(max(a_[1], b_[1]) + T/2 - OY)), int(a_[0] - T/2 - OX):int(np.ceil(a_[0] + T/2 - OX))] = False
+G[306 - OY:426 - OY, 786 - OX - 1:786 - OX + 1] = False   # umbral virtual: separa el pasillo de la sala
+lab, n = ndimage.label(G); NAMES = {}
+def largest_rect(m, st=2):               # mayor rectángulo alineado a ejes dentro del recinto (resolución 2 cm)
+    q = m[::st, ::st]; h = np.zeros(q.shape[1], int); best = (0, None)
+    for j in range(q.shape[0]):
+        h = np.where(q[j], h + 1, 0); stack = []
+        for k in range(q.shape[1] + 1):
+            cur = h[k] if k < q.shape[1] else 0; start = k
+            while stack and stack[-1][1] >= cur:
+                s0, hh = stack.pop(); a_ = hh * (k - s0)
+                if a_ > best[0]: best = (a_, (s0, j - hh + 1, k, j + 1))
+                start = s0
+            stack.append((start, cur))
+    x0_, y0_, x1_, y1_ = best[1]
+    return [x0_ * st + OX, y0_ * st + OY, x1_ * st + OX, y1_ * st + OY]
+regs = []
+for i in range(1, n + 1):
+    m = lab == i; area = int(m.sum())
+    if area < 8000: continue
+    yy, xx = np.nonzero(m); x0, x1, y0, y1 = xx.min() + OX, xx.max() + 1 + OX, yy.min() + OY, yy.max() + 1 + OY
+    dist = ndimage.distance_transform_edt(m); cy_, cx_ = np.unravel_index(dist.argmax(), dist.shape)
+    regs.append(dict(x0=int(x0), x1=int(x1), y0=int(y0), y1=int(y1), area=area, fill=area / ((x1 - x0) * (y1 - y0)), c=(int(cx_ + OX), int(cy_ + OY)), rect=largest_rect(m)))
+def room_name(r):
+    cx, cy = (r['x0'] + r['x1']) / 2, (r['y0'] + r['y1']) / 2
+    if r['area'] > 300000: return 'Sala-comedor y acceso'
+    if r['x0'] < 330 and r['area'] > 100000: return 'Dormitorio 1'
+    if r['x0'] < 330: return 'Baño 1'
+    if r['y1'] <= 320: return 'Dormitorio 2'
+    if r['y0'] > 420: return 'Dormitorio 3'
+    return 'Pasillo' if r['x1'] < 890 else 'Baño 2'
+dims['recintos'] = []
+for r in sorted(regs, key=lambda r: (r['x0'] > 330, r['y0'], r['x0'])):
+    w, l = r['x1'] - r['x0'], r['y1'] - r['y0']; L = r['fill'] < 0.96
+    r['nombre'] = room_name(r); r['w'], r['l'] = w, l; r['m2'] = r['area'] / 1e4
+    dims['recintos'].append(dict(nombre=r['nombre'], c=list(r['c']), w=w, l=l, m2=round(r['m2'], 2), L=bool(L), box=[r['x0'], r['y0'], r['x1'], r['y1']], rect=[int(v) for v in r['rect']]))
+(OUT / 'dimensiones.json').write_text(json.dumps(dims))
+
 # ---------------- verificación contra los planos ----------------
 chk = []
 def check(name, ok, det): chk.append((name, bool(ok), det))
@@ -331,7 +396,7 @@ md = ['# Requisitos y verificación — Vivienda L1/L2/L4', '',
       '| Puertas (alto x ancho) | P1 205x85, P2 205x70 | L2 y L3 |', '',
       '## Verificación', '', '| Prueba | Resultado | Detalle |', '|---|---|---|']
 md += [f'| {n} | {"OK" if ok else "FALLA"} | {d} |' for n, ok, d in chk]
-md += ['', '## Capas', '', '| Capa | Piezas | Volumen m3 |', '|---|---|---|'] + [f'| {k} | {v["piezas"]} | {v["vol_m3"]} |' for k, v in report.items()]
+md += ['', '## Recintos (medidas libres entre caras de muro; nombres inferidos: los planos no los rotulan)', '', '| Recinto | Ancho x largo (cm) | Área (m2) | Forma |', '|---|---|---|---|'] + [f'| {r["nombre"]} | {(r["rect"][2]-r["rect"][0]) if r["L"] else r["w"]} x {(r["rect"][3]-r["rect"][1]) if r["L"] else r["l"]} | {r["m2"]:.2f} | {"en L: rectángulo principal (caja envolvente " + str(r["w"]) + " x " + str(r["l"]) + ")" if r["L"] else "rectangular"} |' for r in dims['recintos']] + ['', '## Capas', '', '| Capa | Piezas | Volumen m3 |', '|---|---|---|'] + [f'| {k} | {v["piezas"]} | {v["vol_m3"]} |' for k, v in report.items()]
 (OUT / 'REQUISITOS.md').write_text('\n'.join(md) + '\n')
 print('\n'.join(f'{"OK " if ok else "FALLA"} {n}: {d}' for n, ok, d in chk)); print(report)
 if not all(ok for _, ok, _ in chk): sys.exit(1)

@@ -26,6 +26,18 @@
 | Cabezal de todos los vanos a 205 cm (L3) | OK | revisados 15 vanos |
 | Superficie de radier | OK | 84.2 m2 (huella con muros, sin aleros) |
 
+## Recintos (medidas libres entre caras de muro; nombres inferidos: los planos no los rotulan)
+
+| Recinto | Ancho x largo (cm) | Área (m2) | Forma |
+|---|---|---|---|
+| Dormitorio 1 | 314 x 294 | 15.14 | en L: rectángulo principal (caja envolvente 314 x 628) |
+| Baño 1 | 167 x 234 | 3.91 | rectangular |
+| Sala-comedor y acceso | 448 x 798 | 39.93 | en L: rectángulo principal (caja envolvente 453 x 947) |
+| Dormitorio 2 | 288 x 294 | 8.47 | rectangular |
+| Pasillo | 85 x 108 | 0.92 | rectangular |
+| Baño 2 | 196 x 108 | 2.12 | rectangular |
+| Dormitorio 3 | 288 x 287 | 8.27 | rectangular |
+
 ## Capas
 
 | Capa | Piezas | Volumen m3 |
