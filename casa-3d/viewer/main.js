@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 // nombre de capa: [etiqueta, color, opacidad, contorno, estructura metálica]
 const LAYERS = {
-  terreno:['Terreno',0x6b5441], cimientos:['Fundación y radier',0x9b9a95,1,1], muros_ext:['Muros exteriores (OSB)',0xf3f3ef,1,1],
+  terreno:['Terreno',0x6b5441], cimientos:['Fundación corrida',0x9b9a95,1,1], radier:['Radier',0xb0afaa,1,1], encofrado:['Encofrado de fundación (tablas)',0xd9b073,1,1], muros_ext:['Muros exteriores (OSB)',0xf3f3ef,1,1],
   revestimiento:['Revestimiento exterior (tablas)',0xf8f8f4],
   tabiques:['Tabiques interiores (OSB)',0xe9e7e0,1,1], muros_estructura:['Estructura de muros (Metalcon)',0xaab0b6,1,0,1],
   frontones:['Frontones',0xf3f3ef,1,1], ventanas_marcos:['Marcos de ventana (madera)',0xb9631a], ventanas_vidrio:['Vidrios',0x7f97a8,.45],
@@ -43,6 +43,12 @@ window.DIMS.recintos.forEach(r=>{ const g=dimGroups.recintos, b=r.L?r.rect:r.box
   lines[2]='área '+r.m2.toFixed(1).replace('.',',')+' m²'; if (r.m2<3) lines.pop();
   g.add(label(lines, P3([r.c[0], r.c[1], 4]), (r.m2<3?.16:.25)*lines.length, '#10331f', 'rgba(222,244,228,.95)')); });
 window.DIMS.vanos.forEach(d=>dimGroups.vanos.add(label(d.t, P3(d.p), .26, '#1b3a57', 'rgba(255,255,255,.9)', true)));
+const soil = new THREE.Mesh(new THREE.PlaneGeometry(60,60), new THREE.MeshStandardMaterial({color:0x2a2522, roughness:1})); soil.rotation.x=-Math.PI/2; soil.position.set(5.4,-.41,4.8); soil.receiveShadow=true; soil.visible=false; scene.add(soil);
+const photoBox = document.createElement('div'); photoBox.id='ph'; photoBox.style.cssText='position:fixed;right:12px;bottom:12px;display:none;background:#fffe;padding:8px;border-radius:8px;box-shadow:0 1px 6px #0003;max-width:60vw';
+photoBox.innerHTML='<div style="font-weight:600;margin-bottom:4px">Fundación en obra (fotos)</div><div id="phs" style="display:flex;gap:6px"></div><div id="phc" style="font-size:11px;margin-top:4px;color:#333"></div>'; document.body.appendChild(photoBox);
+(window.PHOTOS||[]).forEach(p=>{ const im=document.createElement('img'); im.src=p.src; im.style.cssText='height:130px;border-radius:4px;cursor:zoom-in'; im.title=p.cap;
+  im.onclick=()=>{ const big=im.style.height==='130px'; document.querySelectorAll('#phs img').forEach(x=>x.style.height='130px'); if(big){ im.style.height='55vh'; im.style.cursor='zoom-out'; } document.getElementById('phc').textContent=p.cap; };
+  document.getElementById('phs').appendChild(im); });
 const clip = new THREE.Plane(new THREE.Vector3(0,-1,0), 10); const groups = {}, edges = {}, inputs = {};
 function view(p, t){ cam.position.set(...p); ctl.target.set(...(t||[5.4,1.2,4.8])); ctl.update(); }
 const views = {Isométrica:[-9,11,22], 'Sur-Este':[22,10,22], 'Norte-Oeste':[-8,9,-12], Planta:[5.4,24,5.5], Frente:[5.4,3,24]};
@@ -60,6 +66,13 @@ new GLTFLoader().load('data:model/gltf-binary;base64,'+GLB, g => {
   [['recintos','Medidas de sala y cuartos (interiores)'],['ejes','Ejes y cotas generales'],['alturas','Alturas y alero'],['vanos','Medidas de vanos (ancho x alto, cm)']].forEach(([k,t])=>{ const l=document.createElement('label'); l.innerHTML=`<input type=checkbox checked> ${t}`;
     l.firstChild.onchange=e=>{dimGroups[k].visible=e.target.checked}; inputs['dim_'+k]=l.firstChild; ui.appendChild(l); });
   const vb = document.getElementById('vb');
+  const setAll=(on, only)=>{ Object.keys(LAYERS).forEach(k=>{ const v = only? only.includes(k) : on[k]!==false; if(groups[k]) groups[k].visible=v; if(inputs[k]) inputs[k].checked=v; }); };
+  const dimsOn=v=>{ Object.entries(dimGroups).forEach(([k,g])=>{ g.visible=v; if(inputs['dim_'+k]) inputs['dim_'+k].checked=v; }); };
+  const ob=document.createElement('button'); ob.textContent='Fundación en obra'; ob.style.fontWeight='600';
+  ob.onclick=()=>{ setAll(null,['cimientos','encofrado']); dimsOn(false); soil.visible=true; photoBox.style.display='block'; view([3,7,20],[5.4,0,4.8]); }; vb.appendChild(ob);
+  const full=document.createElement('button'); full.textContent='Casa completa';
+  full.onclick=()=>{ setAll({encofrado:false}); dimsOn(true); dimGroups.vanos.visible=false; if(inputs.dim_vanos) inputs.dim_vanos.checked=false; soil.visible=false; photoBox.style.display='none'; view(views['Isométrica']); }; vb.appendChild(full);
+  window.__obra=()=>ob.click();
   const pb=document.createElement('button'); pb.textContent='Planta con medidas'; pb.style.fontWeight='600';
   pb.onclick=()=>{ ['cubierta','estructura_techo','frontones','madera','revestimiento'].forEach(k=>{}); dimGroups.vanos.visible=false; if(inputs.dim_vanos) inputs.dim_vanos.checked=false;
     ['cubierta','estructura_techo','frontones','madera','revestimiento'].forEach(k=>{ if(groups[k]) groups[k].visible=false; if(inputs[k]) inputs[k].checked=false; });

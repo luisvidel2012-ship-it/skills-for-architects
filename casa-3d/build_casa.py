@@ -52,7 +52,7 @@ def slab(poly, z0, z1):
 # ---------------- terreno y fundación ----------------
 add('terreno', box(-500, 1600, -500, 1500, -60, -SLAB_T))
 for r in [(0, 326, 0, 640), (326, 496, 0, 809), (496, 786, 0, 959), (786, 1086, 0, 725)]:
-    add('cimientos', box(r[0], r[1], r[2], r[3], -SLAB_T, 0))          # radier
+    add('radier', box(r[0], r[1], r[2], r[3], -SLAB_T, 0))             # radier
 
 # ---------------- muros ----------------
 def O(kind, c, w, h, sill=0.0): return dict(kind=kind, c=c, w=w, h=h, sill=sill)
@@ -162,6 +162,36 @@ for wid, a, b, ext, ops in WALLS:
     # fundación corrida bajo el muro
     add('cimientos', (box(lo - FOOT_W / 2, hi + FOOT_W / 2, fixed - FOOT_W / 2, fixed + FOOT_W / 2, -FOOT_D, -SLAB_T) if horiz
                       else box(fixed - FOOT_W / 2, fixed + FOOT_W / 2, lo - FOOT_W / 2, hi + FOOT_W / 2, -FOOT_D, -SLAB_T)))
+
+# ---------------- encofrado de fundación corrida (tablas por el contorno exterior de cada zapata) ----------------
+FR = []   # rectángulos de zapata (x0, x1, y0, y1)
+for wid, a_, b_, ext_, ops_ in WALLS:
+    x0, x1 = sorted((a_[0], b_[0])); y0, y1 = sorted((a_[1], b_[1]))
+    FR.append((x0 - FOOT_W / 2, x1 + FOOT_W / 2, y0 - FOOT_W / 2, y1 + FOOT_W / 2) if a_[1] == b_[1] else (x0 - FOOT_W / 2, x1 + FOOT_W / 2, y0 - FOOT_W / 2, y1 + FOOT_W / 2))
+def free(lo, hi, cuts):
+    segs = [(lo, hi)]
+    for c0, c1 in sorted(cuts):
+        new = []
+        for s0, s1 in segs:
+            if c1 <= s0 or c0 >= s1: new.append((s0, s1)); continue
+            if c0 > s0: new.append((s0, c0))
+            if c1 < s1: new.append((c1, s1))
+        segs = new
+    return [(s0, s1) for s0, s1 in segs if s1 - s0 > 1]
+BT, BZ0, BZ1 = 2.5, -FOOT_D, 5.0                          # tablas de 2,5 cm; de la base de la zapata a +5 cm
+for i, (x0, x1, y0, y1) in enumerate(FR):
+    others = [r for j, r in enumerate(FR) if j != i]
+    for y, sg in ((y0, -1), (y1, 1)):                       # caras largas paralelas a x
+        cuts = [(r[0], r[1]) for r in others if r[2] < y < r[3]]
+        for s0, s1 in free(x0, x1, cuts): add('encofrado', box(s0, s1, y if sg > 0 else y - BT, y + BT if sg > 0 else y, BZ0, BZ1))
+    for x, sg in ((x0, -1), (x1, 1)):                       # caras paralelas a y
+        cuts = [(r[2], r[3]) for r in others if r[0] < x < r[1]]
+        for s0, s1 in free(y0, y1, cuts): add('encofrado', box(x if sg > 0 else x - BT, x + BT if sg > 0 else x, s0, s1, BZ0, BZ1))
+    horiz = (x1 - x0) > (y1 - y0)                           # travesaños de ancho cada ~1 m
+    n = int(((x1 - x0) if horiz else (y1 - y0)) // 100)
+    for k in range(1, n + 1):
+        c = (x0 + (x1 - x0) * k / (n + 1)) if horiz else (y0 + (y1 - y0) * k / (n + 1))
+        add('encofrado', box(c - 2, c + 2, y0 - BT, y1 + BT, BZ1 - 2, BZ1) if horiz else box(x0 - BT, x1 + BT, c - 2, c + 2, BZ1 - 2, BZ1))
 
 # ---------------- frontones (rellenos de hastial) ----------------
 def prism_x(x0, x1, prof):  # prof: lista (y, z) convexa
@@ -284,7 +314,7 @@ STYLE = {  # capa: (RGBA, metálico, rugosidad)  — paleta tomada de la foto de
  'revestimiento': ((246, 246, 242, 255), 0, .8), 'tabiques': ((233, 231, 224, 255), 0, .85), 'muros_estructura': ((170, 176, 182, 255), .55, .5),
  'frontones': ((243, 243, 239, 255), 0, .85), 'ventanas_marcos': ((185, 99, 26, 255), 0, .6), 'ventanas_vidrio': ((127, 151, 168, 115), 0, .1),
  'puertas': ((168, 90, 26, 255), 0, .6), 'estructura_techo': ((183, 189, 195, 255), .55, .5), 'cubierta': ((38, 39, 42, 255), 0, .9),
- 'madera': ((185, 99, 26, 255), 0, .6)}
+ 'madera': ((185, 99, 26, 255), 0, .6), 'radier': ((176, 175, 170, 255), 0, .9), 'encofrado': ((217, 176, 115, 255), 0, .8)}
 def styled(m, name):
     rgba, met, rough = STYLE[name]
     mat = trimesh.visual.material.PBRMaterial(name=name, baseColorFactor=rgba, metallicFactor=met, roughnessFactor=rough,
